@@ -452,7 +452,7 @@ export function CatalogManager({ initialItems }: { initialItems: CatalogItem[] }
                         {item.sku || '—'}
                       </td>
                       <td className="px-4 py-4 text-right font-mono font-bold text-white">
-                        ${item.default_price.toLocaleString('es-CL')}
+                        ${item.default_price.toLocaleString('es-CO')}
                       </td>
                       <td className="px-6 py-4 text-right">
                         {confirmDeleteId === item.id ? (

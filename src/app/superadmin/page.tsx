@@ -1,5 +1,6 @@
 import { notFound, redirect } from 'next/navigation'
 import { createAdminSupabaseClient } from '@/supabase/admin'
+import { SubscriptionPaymentRow, WorkshopSubscriptionRow } from '@/lib/subscription'
 import { getAuthenticatedSuperAdmin } from './auth'
 import { SuperadminWorkshopRow } from './actions'
 import { OnboardingManager } from './OnboardingManager'
@@ -30,13 +31,18 @@ export default async function SuperadminPage() {
 
   const adminClient = createAdminSupabaseClient()
 
-  const [workshopsRes, profilesRes, ordersRes] = await Promise.all([
+  const [workshopsRes, profilesRes, ordersRes, subscriptionsRes, paymentsRes] = await Promise.all([
     adminClient
       .from('workshops')
       .select('id, name, slug, plan_type, phone_whatsapp, address, primary_color, created_at')
       .order('created_at', { ascending: false }),
     adminClient.from('profiles').select('workshop_id, active'),
     adminClient.from('work_orders').select('workshop_id'),
+    adminClient.from('workshop_subscriptions').select('*'),
+    adminClient
+      .from('subscription_payments')
+      .select('*')
+      .order('paid_at', { ascending: false }),
   ])
 
   if (workshopsRes.error) {
@@ -65,6 +71,18 @@ export default async function SuperadminPage() {
     ordersByWorkshop.set(order.workshop_id, (ordersByWorkshop.get(order.workshop_id) || 0) + 1)
   }
 
+  const subscriptionByWorkshop = new Map<string, WorkshopSubscriptionRow>()
+  for (const sub of subscriptionsRes.data || []) {
+    subscriptionByWorkshop.set(sub.workshop_id, sub)
+  }
+
+  const paymentsByWorkshop = new Map<string, SubscriptionPaymentRow[]>()
+  for (const payment of paymentsRes.data || []) {
+    const existing = paymentsByWorkshop.get(payment.workshop_id) || []
+    existing.push(payment)
+    paymentsByWorkshop.set(payment.workshop_id, existing)
+  }
+
   const workshops: SuperadminWorkshopRow[] = (workshopsRes.data || []).map((w) => ({
     id: w.id,
     name: w.name,
@@ -76,6 +94,8 @@ export default async function SuperadminPage() {
     created_at: w.created_at,
     activeUsersCount: activeUsersByWorkshop.get(w.id) || 0,
     ordersCount: ordersByWorkshop.get(w.id) || 0,
+    subscription: subscriptionByWorkshop.get(w.id) ?? null,
+    payments: paymentsByWorkshop.get(w.id) || [],
   }))
 
   return (

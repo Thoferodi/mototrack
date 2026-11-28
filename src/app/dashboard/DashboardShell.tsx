@@ -4,21 +4,33 @@ import * as React from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import {
-  ClipboardList,
+  AlertTriangle,
+  BarChart3,
   Bike,
-  Package,
-  Users,
-  Settings,
-  LogOut,
-  Menu,
-  X,
+  ClipboardList,
+  Clock,
   ExternalLink,
   Loader2,
-  BarChart3,
+  LogOut,
+  Menu,
+  MessageSquare,
+  Package,
+  Settings,
+  Users,
+  X,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import { signOut } from '@/app/login/actions'
+
+export interface SubscriptionBannerInfo {
+  level: 'warning' | 'grace'
+  daysRemaining: number
+  graceDaysLeft: number
+  planLabel: string
+  dueDateText: string
+  renewalWhatsappUrl: string
+}
 
 interface DashboardShellProps {
   children: React.ReactNode
@@ -32,6 +44,7 @@ interface DashboardShellProps {
     name: string
     role: string
   }
+  subscriptionBanner?: SubscriptionBannerInfo | null
 }
 
 const ROLE_LABELS: Record<string, string> = {
@@ -90,10 +103,16 @@ const NAV_ITEMS: NavItem[] = [
     label: 'Configuración',
     icon: Settings,
     matchPrefix: '/dashboard/settings',
+    allowedRoles: TEAM_ALLOWED_ROLES,
   },
 ]
 
-export function DashboardShell({ children, workshop, user }: DashboardShellProps) {
+export function DashboardShell({
+  children,
+  workshop,
+  user,
+  subscriptionBanner,
+}: DashboardShellProps) {
   const pathname = usePathname()
   const [mobileOpen, setMobileOpen] = React.useState(false)
   const [isSigningOut, setIsSigningOut] = React.useState(false)
@@ -121,6 +140,8 @@ export function DashboardShell({ children, workshop, user }: DashboardShellProps
       setIsSigningOut(false)
     }
   }
+
+  const showBanner = Boolean(subscriptionBanner && TEAM_ALLOWED_ROLES.has(user.role))
 
   const SidebarContent = ({ onClose }: { onClose?: () => void }) => (
     <div className="flex flex-col h-full bg-[#0B0D12] border-r border-white/10 text-slate-100">
@@ -290,7 +311,54 @@ export function DashboardShell({ children, workshop, user }: DashboardShellProps
       )}
 
       {/* Main Content */}
-      <main className="relative z-10 flex-1 md:pl-64 min-w-0 print:pl-0">{children}</main>
+      <main className="relative z-10 flex-1 md:pl-64 min-w-0 print:pl-0">
+        {showBanner && subscriptionBanner && (
+          <div className="px-4 md:px-6 pt-4 print:hidden">
+            <div
+              role="status"
+              className={cn(
+                'rounded-2xl border px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs sm:text-sm',
+                subscriptionBanner.level === 'grace'
+                  ? 'border-orange-500/40 bg-orange-500/12 text-orange-100'
+                  : 'border-amber-500/35 bg-amber-500/10 text-amber-100'
+              )}
+            >
+              <div className="flex items-start sm:items-center gap-2.5">
+                {subscriptionBanner.level === 'grace' ? (
+                  <AlertTriangle className="w-4 h-4 text-orange-400 shrink-0 mt-0.5 sm:mt-0" />
+                ) : (
+                  <Clock className="w-4 h-4 text-amber-400 shrink-0 mt-0.5 sm:mt-0" />
+                )}
+                <div>
+                  <span className="font-semibold">
+                    {subscriptionBanner.level === 'grace'
+                      ? `Período de gracia activo: te quedan ${subscriptionBanner.graceDaysLeft} día(s) antes de la suspensión automática.`
+                      : subscriptionBanner.daysRemaining === 0
+                      ? 'Tu suscripción vence hoy.'
+                      : subscriptionBanner.daysRemaining === 1
+                      ? 'Tu suscripción vence mañana (1 día restante).'
+                      : `Tu suscripción vence en ${subscriptionBanner.daysRemaining} días.`}
+                  </span>{' '}
+                  <span className="text-slate-300">
+                    Plan {subscriptionBanner.planLabel} · Vencimiento: {subscriptionBanner.dueDateText}.
+                  </span>
+                </div>
+              </div>
+
+              <a
+                href={subscriptionBanner.renewalWhatsappUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-emerald-500/40 bg-emerald-500/15 px-3 py-1.5 text-xs font-bold text-emerald-300 hover:bg-emerald-500/25 hover:text-emerald-200 transition-colors shrink-0"
+              >
+                <MessageSquare className="w-3.5 h-3.5" />
+                Reportar pago por WhatsApp
+              </a>
+            </div>
+          </div>
+        )}
+        {children}
+      </main>
     </div>
   )
 }

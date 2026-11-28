@@ -30,7 +30,28 @@ export function getWorkOrderStatusLabel(status: string | null | undefined): stri
 }
 
 export function normalizePlate(plate: string): string {
-  return plate.replace(/\s+/g, '').toUpperCase()
+  return plate.replace(/[\s-]+/g, '').toUpperCase()
+}
+
+/**
+ * Genera variantes exactas de búsqueda para encontrar placas registradas tanto
+ * en formato compacto ("ABC99Z") como con guiones históricos ("ABC-99Z").
+ */
+export function getPlateSearchVariants(plate: string): string[] {
+  const rawUpper = plate.trim().replace(/\s+/g, '').toUpperCase()
+  const compact = normalizePlate(plate)
+  const variants = new Set<string>()
+
+  if (compact) variants.add(compact)
+  if (rawUpper) variants.add(rawUpper)
+
+  if (compact.length >= 4) {
+    for (let i = 2; i < compact.length; i += 1) {
+      variants.add(`${compact.slice(0, i)}-${compact.slice(i)}`)
+    }
+  }
+
+  return Array.from(variants)
 }
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i

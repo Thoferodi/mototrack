@@ -2,6 +2,8 @@ import { createServerSupabaseClient } from '@/supabase/server'
 import { SettingsForm } from './SettingsForm'
 import { redirect } from 'next/navigation'
 
+const SETTINGS_ALLOWED_ROLES = new Set(['owner', 'admin', 'manager'])
+
 export default async function SettingsPage() {
   const supabase = createServerSupabaseClient()
 
@@ -36,6 +38,10 @@ export default async function SettingsPage() {
 
   if (profile.role === 'mechanic') {
     redirect('/mechanic')
+  }
+
+  if (!SETTINGS_ALLOWED_ROLES.has(profile.role)) {
+    redirect('/dashboard/orders')
   }
 
   const { data: workshop, error: workshopError } = await supabase

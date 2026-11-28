@@ -8,7 +8,7 @@ import { Label } from '@/components/ui/label'
 import { Badge } from '@/components/ui/badge'
 import { addOrderItem, deleteOrderItem } from './actions'
 import { Database } from '@/types/database.types'
-import { Plus, Trash2, PenTool, Settings, Loader2, AlertCircle, Check, X, Clock } from 'lucide-react'
+import { Plus, Trash2, PenTool, Settings, Loader2, AlertCircle, Check, X, Clock, Lock } from 'lucide-react'
 
 type Item = Database['public']['Tables']['order_items']['Row']
 type ItemType = Database['public']['Enums']['item_type']
@@ -52,10 +52,12 @@ export function BudgetManager({
   orderId,
   items,
   catalogItems = [],
+  isClosed = false,
 }: {
   orderId: string
   items: Item[]
   catalogItems?: CatalogTemplateItem[]
+  isClosed?: boolean
 }) {
   const [isAdding, setIsAdding] = useState(false)
   const [deletingId, setDeletingId] = useState<string | null>(null)
@@ -64,22 +66,38 @@ export function BudgetManager({
 
   const [description, setDescription] = useState('')
   const [type, setType] = useState<ItemType>('spare_part')
-  const [quantity, setQuantity] = useState(1)
-  const [unitPrice, setUnitPrice] = useState(0)
+  const [quantity, setQuantity] = useState('1')
+  const [unitPrice, setUnitPrice] = useState('0')
 
   const handleSelectCatalog = (catalogId: string) => {
     const found = catalogItems.find((c) => c.id === catalogId)
     if (!found) return
     setDescription(found.name)
     setType(found.type)
-    setUnitPrice(found.default_price)
+    setUnitPrice(String(found.default_price))
   }
 
   const handleAddItem = async (e: React.FormEvent) => {
     e.preventDefault()
     setError(null)
+    if (isClosed) {
+      setError('El presupuesto está cerrado porque la orden fue entregada o cancelada.')
+      return
+    }
     if (!description.trim()) {
       setError('La descripción del trabajo o repuesto es requerida.')
+      return
+    }
+
+    const parsedQty = Number(quantity)
+    if (!quantity.trim() || !Number.isFinite(parsedQty) || parsedQty < 1) {
+      setError('La cantidad mínima es 1.')
+      return
+    }
+
+    const parsedPrice = unitPrice.trim() === '' ? 0 : Number(unitPrice)
+    if (!Number.isFinite(parsedPrice) || parsedPrice < 0) {
+      setError('El precio unitario no puede ser negativo.')
       return
     }
 
@@ -88,12 +106,12 @@ export function BudgetManager({
       await addOrderItem(orderId, {
         description: description.trim(),
         type,
-        quantity,
-        unit_price: unitPrice,
+        quantity: parsedQty,
+        unit_price: parsedPrice,
       })
       setDescription('')
-      setQuantity(1)
-      setUnitPrice(0)
+      setQuantity('1')
+      setUnitPrice('0')
     } catch (err: any) {
       console.error('Error adding item:', err)
       setError(err?.message || 'Error al agregar el ítem al presupuesto.')
@@ -133,11 +151,20 @@ export function BudgetManager({
             Total Activo
           </p>
           <p className="text-2xl font-mono font-black tabular-nums text-orange-400">
-            ${totalActive.toLocaleString('es-CL')}
+            ${totalActive.toLocaleString('es-CO')}
           </p>
         </div>
       </CardHeader>
       <CardContent className="p-0">
+        {isClosed ? (
+          <div className="p-4 sm:p-5 bg-[#0B0D13]/60 border-b border-white/10 flex items-center gap-2.5 text-xs text-slate-300">
+            <Lock className="w-4 h-4 shrink-0 text-amber-400" />
+            <span>
+              Esta orden está cerrada (entregada o cancelada). El presupuesto se encuentra en modo
+              solo lectura y no admite modificaciones.
+            </span>
+          </div>
+        ) : (
         <form onSubmit={handleAddItem} className="p-4 sm:p-5 grid gap-4 bg-[#0B0D13]/50 border-b border-white/10">
           {error && (
             <div
@@ -173,7 +200,7 @@ export function BudgetManager({
                 {catalogItems.map((item) => (
                   <option key={item.id} value={item.id} className="bg-[#101218] text-white">
                     {item.name} ({item.type === 'labor' ? 'Mano de Obra' : 'Repuesto'}) - $
-                    {item.default_price.toLocaleString('es-CL')}
+                    {item.default_price.toLocaleString('es-CO')}
                   </option>
                 ))}
               </select>
@@ -222,7 +249,13 @@ export function BudgetManager({
                 id="qty"
                 type="number"
                 value={quantity}
-                onChange={(e) => setQuantity(Math.max(1, Number(e.target.value) || 1))}
+                onChange={(e) => setQuantity(e.target.value)}
+                onBlur={() => {
+                  const n = Number(quantity)
+                  if (!quantity.trim() || !Number.isFinite(n) || n < 1) {
+                    setQuantity('1')
+                  }
+                }}
                 min={1}
                 required
                 disabled={isAdding}
@@ -237,7 +270,17 @@ export function BudgetManager({
                 id="price"
                 type="number"
                 value={unitPrice}
-                onChange={(e) => setUnitPrice(Math.max(0, Number(e.target.value) || 0))}
+                onChange={(e) => setUnitPrice(e.target.value)}
+                onBlur={() => {
+                  if (unitPrice.trim() === '') {
+                    setUnitPrice('0')
+                    return
+                  }
+                  const n = Number(unitPrice)
+                  if (!Number.isFinite(n) || n < 0) {
+                    setUnitPrice('0')
+                  }
+                }}
                 min={0}
                 required
                 disabled={isAdding}
@@ -258,6 +301,7 @@ export function BudgetManager({
             {isAdding ? 'Agregando...' : 'Agregar al Presupuesto'}
           </Button>
         </form>
+        )}
 
         <div className="overflow-x-auto [color-scheme:dark] [&::-webkit-scrollbar]:h-2 [&::-webkit-scrollbar-track]:rounded-full [&::-webkit-scrollbar-track]:bg-[#0B0D12] [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-white/15 hover:[&::-webkit-scrollbar-thumb]:bg-orange-500/40">
           <table className="w-full text-sm text-left">
@@ -316,13 +360,17 @@ export function BudgetManager({
                       {qty}
                     </td>
                     <td className="px-3 py-3.5 text-right font-mono tabular-nums text-slate-400 whitespace-nowrap">
-                      ${price.toLocaleString('es-CL')}
+                      ${price.toLocaleString('es-CO')}
                     </td>
                     <td className="px-3 py-3.5 text-right font-mono tabular-nums font-bold text-white whitespace-nowrap">
-                      ${(qty * price).toLocaleString('es-CL')}
+                      ${(qty * price).toLocaleString('es-CO')}
                     </td>
                     <td className="px-2 py-3.5 text-right">
-                      {confirmDeleteId === item.id ? (
+                      {isClosed ? (
+                        <span className="inline-flex h-8 w-8 items-center justify-center text-slate-600" title="Orden cerrada">
+                          <Lock className="w-3.5 h-3.5" />
+                        </span>
+                      ) : confirmDeleteId === item.id ? (
                         <div className="inline-flex items-center gap-1">
                           <Button
                             type="button"

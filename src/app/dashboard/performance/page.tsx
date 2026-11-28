@@ -5,6 +5,7 @@ import {
   isTimestampInRange,
   normalizePerformancePeriod,
 } from '@/lib/format'
+import { evaluateOrderForPeriod } from '@/lib/workshop-metrics'
 import {
   MechanicPerformanceSummary,
   PerformanceOrderRow,
@@ -131,13 +132,12 @@ export default async function PerformancePage({ searchParams }: PerformancePageP
   let totalOrdersInPeriod = 0
 
   for (const order of orders || []) {
-    const status = order.status || 'received'
-    const isActive = status !== 'delivered' && status !== 'cancelled'
-    const inPeriod = isTimestampInRange(
-      order.created_at,
+    const evalResult = evaluateOrderForPeriod(
+      order,
       periodRange.startMs,
       periodRange.endMs
     )
+    const status = evalResult.status
 
     const assignedKey =
       order.mechanic_id && profileIds.has(order.mechanic_id)
@@ -156,37 +156,30 @@ export default async function PerformancePage({ searchParams }: PerformancePageP
       targetAcc = unassignedAcc
     }
 
-    if (isActive) {
+    if (evalResult.isActive) {
       totalActiveOrders += 1
       targetAcc.activeOrdersCount += 1
     }
 
-    if (!inPeriod) continue
+    const isCancelledInPeriod =
+      status === 'cancelled' &&
+      isTimestampInRange(order.updated_at || order.created_at, periodRange.startMs, periodRange.endMs)
+
+    if (!evalResult.inPeriodForRevenue && !evalResult.isDeliveredInPeriod && !isCancelledInPeriod) {
+      continue
+    }
 
     totalOrdersInPeriod += 1
 
-    if (status === 'delivered') {
+    if (evalResult.isDeliveredInPeriod) {
       totalDeliveredInPeriod += 1
       targetAcc.deliveredInPeriod += 1
     }
 
-    let orderLabor = 0
-    let orderTotal = 0
-    if (status !== 'cancelled') {
-      for (const item of order.order_items || []) {
-        if (item.approved !== true) continue
-        const lineTotal = Number(item.quantity ?? 1) * Number(item.unit_price ?? 0)
-        orderTotal += lineTotal
-        if (item.type === 'labor') {
-          orderLabor += lineTotal
-        }
-      }
-    }
-
-    totalApprovedLabor += orderLabor
-    totalApproved += orderTotal
-    targetAcc.approvedLabor += orderLabor
-    targetAcc.approvedTotal += orderTotal
+    totalApprovedLabor += evalResult.approvedLabor
+    totalApproved += evalResult.approvedTotal
+    targetAcc.approvedLabor += evalResult.approvedLabor
+    targetAcc.approvedTotal += evalResult.approvedTotal
 
     const moto = order.motorcycles
     const bikeLabel = [moto?.brand, moto?.model].filter(Boolean).join(' ') || 'Motocicleta'
@@ -195,12 +188,12 @@ export default async function PerformancePage({ searchParams }: PerformancePageP
       id: order.id,
       order_number: order.order_number,
       status,
-      created_at: order.created_at,
+      created_at: status === 'delivered' ? order.updated_at || order.created_at : order.created_at,
       license_plate: moto?.license_plate || 'SIN-PLACA',
       bike_label: bikeLabel,
       customer_name: moto?.customers?.full_name || 'Sin cliente',
-      approved_labor: orderLabor,
-      approved_total: orderTotal,
+      approved_labor: evalResult.approvedLabor,
+      approved_total: evalResult.approvedTotal,
     })
   }
 

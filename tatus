@@ -1,0 +1,81 @@
+warning: in the working copy of 'src/middleware.ts', LF will be replaced by CRLF the next time Git touches it
+[1mdiff --git a/src/middleware.ts b/src/middleware.ts[m
+[1mindex b8f54e02..9578c750 100644[m
+[1m--- a/src/middleware.ts[m
+[1m+++ b/src/middleware.ts[m
+[36m@@ -1,10 +1,14 @@[m
+ import { createServerClient, type CookieOptions } from '@supabase/ssr'[m
+ import { NextResponse, type NextRequest } from 'next/server'[m
+[32m+[m[32mimport { isSuperAdminEmail } from '@/lib/superadmin-email'[m
+ [m
+ export async function middleware(request: NextRequest) {[m
+[32m+[m[32m  const requestHeaders = new Headers(request.headers)[m
+[32m+[m[32m  requestHeaders.set('x-pathname', request.nextUrl.pathname)[m
+[32m+[m
+   let response = NextResponse.next({[m
+     request: {[m
+[31m-      headers: request.headers,[m
+[32m+[m[32m      headers: requestHeaders,[m
+     },[m
+   })[m
+ [m
+[36m@@ -24,7 +28,7 @@[m [mexport async function middleware(request: NextRequest) {[m
+           })[m
+           response = NextResponse.next({[m
+             request: {[m
+[31m-              headers: request.headers,[m
+[32m+[m[32m              headers: requestHeaders,[m
+             },[m
+           })[m
+           response.cookies.set({[m
+[36m@@ -41,7 +45,7 @@[m [mexport async function middleware(request: NextRequest) {[m
+           })[m
+           response = NextResponse.next({[m
+             request: {[m
+[31m-              headers: request.headers,[m
+[32m+[m[32m              headers: requestHeaders,[m
+             },[m
+           })[m
+           response.cookies.set({[m
+[36m@@ -64,8 +68,10 @@[m [mexport async function middleware(request: NextRequest) {[m
+   const { data: { user } } = await supabase.auth.getUser()[m
+ [m
+   // Protected routes logic[m
+[31m-  const isProtectedRoute = pathname.startsWith('/dashboard') || [m
+[31m-                           pathname.startsWith('/mechanic')[m
+[32m+[m[32m  const isProtectedRoute =[m
+[32m+[m[32m    pathname.startsWith('/dashboard') ||[m
+[32m+[m[32m    pathname.startsWith('/mechanic') ||[m
+[32m+[m[32m    pathname.startsWith('/superadmin')[m
+ [m
+   if (isProtectedRoute && !user) {[m
+     const url = request.nextUrl.clone()[m
+[36m@@ -74,10 +80,13 @@[m [mexport async function middleware(request: NextRequest) {[m
+     return NextResponse.redirect(url)[m
+   }[m
+ [m
+[31m-  if (isProtectedRoute && user) {[m
+[32m+[m[32m  if ([m
+[32m+[m[32m    (pathname.startsWith('/dashboard') || pathname.startsWith('/mechanic')) &&[m
+[32m+[m[32m    user[m
+[32m+[m[32m  ) {[m
+     const { data: profile } = await supabase[m
+       .from('profiles')[m
+[31m-      .select('active')[m
+[32m+[m[32m      .select('active, workshop_id')[m
+       .eq('id', user.id)[m
+       .maybeSingle()[m
+ [m
+[36m@@ -92,6 +101,12 @@[m [mexport async function middleware(request: NextRequest) {[m
+       })[m
+       return redirectResponse[m
+     }[m
+[32m+[m
+[32m+[m[32m    if ((!profile || !profile.workshop_id) && isSuperAdminEmail(user.email)) {[m
+[32m+[m[32m      const url = request.nextUrl.clone()[m
+[32m+[m[32m      url.pathname = '/superadmin'[m
+[32m+[m[32m      return NextResponse.redirect(url)[m
+[32m+[m[32m    }[m
+   }[m
+ [m
+   return response[m

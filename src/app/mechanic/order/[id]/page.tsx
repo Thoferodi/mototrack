@@ -4,7 +4,9 @@ import { ChevronLeft, Wrench, User, Calendar, ImageIcon } from 'lucide-react'
 import { createServerSupabaseClient } from '@/supabase/server'
 import { Badge } from '@/components/ui/badge'
 import { getWorkOrderStatusLabel, parseMediaUrls, isValidUUID } from '@/lib/workorder-status'
+import { getWorkshopSubscriptionStatus } from '@/lib/subscription'
 import { MechanicSignOutButton } from '../../sign-out-button'
+import { MechanicPausedView } from '../../MechanicPausedView'
 import { StatusControls } from './status-controls'
 import { EvidenceCapture } from './evidence-capture'
 
@@ -43,6 +45,11 @@ export default async function MechanicOrderDetailPage({ params }: PageProps) {
 
   if (profile.active === false) {
     redirect('/login?error=account_disabled')
+  }
+
+  const subStatus = await getWorkshopSubscriptionStatus(profile.workshop_id)
+  if (!subStatus.isOperational) {
+    return <MechanicPausedView workshopName={subStatus.workshopName} />
   }
 
   const { data: order, error } = await supabase
@@ -124,7 +131,7 @@ export default async function MechanicOrderDetailPage({ params }: PageProps) {
           <div className="text-right shrink-0">
             <p className="text-[10px] font-black uppercase text-slate-500 tracking-widest">KMS</p>
             <p className="text-lg font-black text-white leading-tight">
-              {order.mileage_in != null ? order.mileage_in.toLocaleString('es-CL') : '—'}
+              {order.mileage_in != null ? order.mileage_in.toLocaleString('es-CO') : '—'}
             </p>
           </div>
         </section>

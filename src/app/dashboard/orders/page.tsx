@@ -3,7 +3,8 @@ import { redirect } from 'next/navigation'
 import { Bike, CheckCircle2, DollarSign, Plus, Receipt } from 'lucide-react'
 import { createServerSupabaseClient } from '@/supabase/server'
 import { Button } from '@/components/ui/button'
-import { formatCOP, getBogotaPeriodRange, isTimestampInRange } from '@/lib/format'
+import { formatCOP, getBogotaPeriodRange } from '@/lib/format'
+import { calculateWorkshopPeriodTotals } from '@/lib/workshop-metrics'
 import { OrdersBoard, OrderWithDetails } from './OrdersBoard'
 
 export const dynamic = 'force-dynamic'
@@ -67,42 +68,13 @@ export default async function OrdersPage() {
   const orderList = (orders as unknown as OrderWithDetails[]) || []
   const monthRange = getBogotaPeriodRange('this_month')
 
-  let activeBikesCount = 0
-  let deliveredThisMonthCount = 0
-  let approvedRevenueMonth = 0
-  let ordersWithApprovedItemsCount = 0
-
-  for (const order of orderList) {
-    const status = order.status || 'received'
-    if (status !== 'delivered' && status !== 'cancelled') {
-      activeBikesCount += 1
-    }
-
-    if (
-      status === 'delivered' &&
-      isTimestampInRange(order.updated_at || order.created_at, monthRange.startMs, monthRange.endMs)
-    ) {
-      deliveredThisMonthCount += 1
-    }
-
-    if (
-      status !== 'cancelled' &&
-      isTimestampInRange(order.created_at, monthRange.startMs, monthRange.endMs)
-    ) {
-      const approvedItems = (order.order_items || []).filter((item) => item.approved === true)
-      if (approvedItems.length > 0) {
-        ordersWithApprovedItemsCount += 1
-        for (const item of approvedItems) {
-          approvedRevenueMonth += Number(item.quantity ?? 1) * Number(item.unit_price ?? 0)
-        }
-      }
-    }
-  }
-
-  const averageTicketMonth =
-    ordersWithApprovedItemsCount > 0
-      ? Math.round(approvedRevenueMonth / ordersWithApprovedItemsCount)
-      : 0
+  const {
+    activeBikesCount,
+    deliveredInPeriodCount: deliveredThisMonthCount,
+    approvedRevenue: approvedRevenueMonth,
+    ordersWithApprovedItemsCount,
+    averageTicket: averageTicketMonth,
+  } = calculateWorkshopPeriodTotals(orderList, monthRange.startMs, monthRange.endMs)
 
   const canViewFinancials = FINANCIAL_KPI_ROLES.has(profile.role)
 

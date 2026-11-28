@@ -27,6 +27,7 @@ import {
 import { PublicBudgetCard, PublicBudgetItem } from './PublicBudgetCard'
 import { MotoTrackBrand } from '@/components/brand/MotoTrackBrand'
 import { validateSafeUrl } from '@/lib/sanitize'
+import { cleanWhatsAppPhone } from '@/lib/workshop-theme'
 
 const statusConfig: Record<
   WorkOrderStatus,
@@ -167,7 +168,7 @@ export async function PublicTrackerView({ token, workshopSlug }: PublicTrackerVi
   const items = ((order.order_items as PublicBudgetItem[] | null) || [])
   const isWaitingApproval = orderStatus === 'waiting_approval'
 
-  const cleanPhone = order.workshops?.phone_whatsapp?.replace(/\D/g, '') || ''
+  const cleanPhone = cleanWhatsAppPhone(order.workshops?.phone_whatsapp)
   const backHref = workshopSlug ? `/t/${workshopSlug}` : '/track'
 
   return (
@@ -285,7 +286,7 @@ export async function PublicTrackerView({ token, workshopSlug }: PublicTrackerVi
           <div className="text-right">
             <p className="text-[10px] font-bold text-muted-foreground uppercase">Kilometraje</p>
             <h3 className="font-bold text-slate-900">
-              {order.mileage_in != null ? `${order.mileage_in.toLocaleString('es-CL')} km` : '—'}
+              {order.mileage_in != null ? `${order.mileage_in.toLocaleString('es-CO')} km` : '—'}
             </h3>
           </div>
         </div>

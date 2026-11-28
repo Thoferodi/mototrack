@@ -94,11 +94,11 @@ export function PublicBudgetCard({
                     </div>
                     <div className="text-[10px] text-muted-foreground uppercase font-bold mt-0.5">
                       {item.type === 'labor' ? 'Mano de Obra' : 'Repuesto'} · {qty} x $
-                      {price.toLocaleString('es-CL')}
+                      {price.toLocaleString('es-CO')}
                     </div>
                   </div>
                   <div className="font-bold text-slate-900 whitespace-nowrap shrink-0">
-                    ${(qty * price).toLocaleString('es-CL')}
+                    ${(qty * price).toLocaleString('es-CO')}
                   </div>
                 </div>
 
@@ -156,10 +156,10 @@ export function PublicBudgetCard({
                       </div>
                     </td>
                     <td className="px-4 py-3 text-right text-slate-600 whitespace-nowrap">
-                      {qty} x ${price.toLocaleString('es-CL')}
+                      {qty} x ${price.toLocaleString('es-CO')}
                     </td>
                     <td className="px-4 py-3 text-right font-bold text-slate-900 whitespace-nowrap">
-                      ${(qty * price).toLocaleString('es-CL')}
+                      ${(qty * price).toLocaleString('es-CO')}
                     </td>
                     <td className="px-4 py-3 text-center">
                       <ItemApprovalButtons
@@ -198,7 +198,7 @@ export function PublicBudgetCard({
               Excluye ítems rechazados
             </span>
           </div>
-          <span className="text-xl font-black">${total.toLocaleString('es-CL')}</span>
+          <span className="text-xl font-black">${total.toLocaleString('es-CO')}</span>
         </div>
       </CardContent>
     </Card>

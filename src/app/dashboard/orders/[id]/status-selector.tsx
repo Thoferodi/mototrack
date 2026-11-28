@@ -5,6 +5,7 @@ import { updateOrderStatus } from './actions'
 import { Database } from '@/types/database.types'
 import { WORKORDER_STATUS_LABELS } from '@/lib/workorder-status'
 import { buildWhatsAppLink } from '@/lib/whatsapp'
+import { cleanWhatsAppPhone } from '@/lib/workshop-theme'
 import { Button } from '@/components/ui/button'
 import { MessageSquare, Loader2, AlertCircle } from 'lucide-react'
 
@@ -34,7 +35,13 @@ export function StatusSelector({
   const [isUpdating, setIsUpdating] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
+  const isTerminalStatus = status === 'delivered' || status === 'cancelled'
+
   const handleStatusChange = async (newStatus: Status) => {
+    if (isTerminalStatus) {
+      setError('Esta orden ya está cerrada y no puede cambiar de estado.')
+      return
+    }
     const previousStatus = status
     setStatus(newStatus)
     setError(null)
@@ -52,7 +59,7 @@ export function StatusSelector({
 
   const handleWhatsAppNotify = () => {
     setError(null)
-    const cleanPhone = customerPhone.replace(/\D/g, '')
+    const cleanPhone = cleanWhatsAppPhone(customerPhone)
     if (!cleanPhone) {
       setError('El cliente no tiene un número de WhatsApp válido registrado.')
       return
@@ -87,9 +94,14 @@ export function StatusSelector({
           <div className="relative flex items-center gap-2">
             <select
               value={status}
-              disabled={isUpdating}
+              disabled={isUpdating || isTerminalStatus}
+              title={
+                isTerminalStatus
+                  ? 'Orden cerrada: el estado no se puede revertir'
+                  : 'Cambiar estado de la orden'
+              }
               onChange={(e) => handleStatusChange(e.target.value as Status)}
-              className="h-11 px-4 rounded-full border border-white/15 bg-[#0B0D13] text-sm font-bold text-white focus:outline-none focus:ring-2 focus:ring-orange-500/40 focus:border-orange-500/60 disabled:opacity-50 transition-all cursor-pointer hover:border-orange-500/40 [color-scheme:dark]"
+              className="h-11 px-4 rounded-full border border-white/15 bg-[#0B0D13] text-sm font-bold text-white focus:outline-none focus:ring-2 focus:ring-orange-500/40 focus:border-orange-500/60 disabled:opacity-60 disabled:cursor-not-allowed transition-all cursor-pointer hover:border-orange-500/40 [color-scheme:dark]"
             >
               {Object.entries(WORKORDER_STATUS_LABELS).map(([value, label]) => (
                 <option key={value} value={value} className="bg-[#101218] text-white">

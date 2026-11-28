@@ -1,11 +1,10 @@
 'use server'
 
 import { createAdminSupabaseClient } from '@/supabase/admin'
-import { normalizePlate } from '@/lib/workorder-status'
+import { getPlateSearchVariants, isValidUUID, normalizePlate } from '@/lib/workorder-status'
 import { sanitizePostgrestSearch } from '@/lib/sanitize'
 import { headers } from 'next/headers'
 import { checkRateLimit, getClientIp } from '@/lib/rate-limit'
-import { isValidUUID } from '@/lib/workorder-status'
 
 // Rate limiting para búsquedas públicas del micrositio
 const SEARCH_WINDOW_MS = 60 * 1000
@@ -46,9 +45,7 @@ export async function searchOrderByPlate(
   }
 
   const supabase = createAdminSupabaseClient()
-  const plateVariants = Array.from(
-    new Set([normalizedPlate, sanitizedPlate.toUpperCase()])
-  )
+  const plateVariants = getPlateSearchVariants(sanitizedPlate)
 
   const { data: motorcycles, error: motoError } = await supabase
     .from('motorcycles')

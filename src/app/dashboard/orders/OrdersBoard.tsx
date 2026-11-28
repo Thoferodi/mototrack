@@ -85,12 +85,12 @@ export function OrdersBoard({ orders }: { orders: OrderWithDetails[] }) {
   const [view, setView] = React.useState<'active' | 'delivered'>('active')
 
   const normalizedSearch = search.trim().toLowerCase()
-  const normalizedCompactSearch = normalizedSearch.replace(/\s+/g, '')
+  const normalizedCompactSearch = normalizedSearch.replace(/[\s-]+/g, '')
   const filteredOrders = React.useMemo(() => {
     if (!normalizedSearch) return orders
     return orders.filter((order) => {
       const plate = order.motorcycles?.license_plate?.toLowerCase() || ''
-      const compactPlate = plate.replace(/\s+/g, '')
+      const compactPlate = plate.replace(/[\s-]+/g, '')
       const model = `${order.motorcycles?.brand || ''} ${order.motorcycles?.model || ''}`.toLowerCase()
       const customer = order.motorcycles?.customers?.full_name?.toLowerCase() || ''
       const shortId = order.id.slice(0, 8).toLowerCase()
@@ -266,7 +266,7 @@ export function OrdersBoard({ orders }: { orders: OrderWithDetails[] }) {
                 <CardContent className="p-4 pt-2 flex justify-between items-center text-xs text-slate-400 border-t border-white/[0.07] mt-2">
                   <span className="font-mono">#{order.order_number ?? order.id.split('-')[0]}</span>
                   <span className="font-mono font-bold text-orange-400 text-sm">
-                    ${calcOrderTotal(order.order_items).toLocaleString('es-CL')}
+                    ${calcOrderTotal(order.order_items).toLocaleString('es-CO')}
                   </span>
                 </CardContent>
               </Card>

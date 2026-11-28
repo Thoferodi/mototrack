@@ -26,7 +26,7 @@ import { Label } from '@/components/ui/label'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { Database } from '@/types/database.types'
-import { getWorkOrderStatusLabel } from '@/lib/workorder-status'
+import { getWorkOrderStatusLabel, normalizePlate } from '@/lib/workorder-status'
 import { createVehicle, updateVehicle, deleteVehicle } from './actions'
 
 type OrderItemSummary = Pick<
@@ -138,7 +138,7 @@ export function VehiclesManager({
 
     try {
       const payload = {
-        license_plate: licensePlate.replace(/\s+/g, '').toUpperCase(),
+        license_plate: normalizePlate(licensePlate),
         brand: brand.trim(),
         model: model.trim(),
         year: year ? Number(year) : undefined,
@@ -194,9 +194,11 @@ export function VehiclesManager({
 
   const filteredVehicles = vehicles.filter((v) => {
     const q = search.trim().toLowerCase()
+    const normalizedQ = normalizePlate(search)
     if (!q) return true
     return (
       v.license_plate.toLowerCase().includes(q) ||
+      (normalizedQ.length > 0 && normalizePlate(v.license_plate).includes(normalizedQ)) ||
       v.brand.toLowerCase().includes(q) ||
       v.model.toLowerCase().includes(q) ||
       (v.customers?.full_name || '').toLowerCase().includes(q) ||
@@ -613,10 +615,10 @@ export function VehiclesManager({
                               </div>
                               <div className="flex items-center gap-3">
                                 <span className="text-xs font-mono text-slate-400">
-                                  {ord.mileage_in?.toLocaleString() ?? 0} km
+                                  {ord.mileage_in?.toLocaleString('es-CO') ?? 0} km
                                 </span>
                                 <span className="font-mono font-bold text-orange-400">
-                                  ${orderTotal.toLocaleString('es-CL')}
+                                  ${orderTotal.toLocaleString('es-CO')}
                                 </span>
                                 <Button
                                   asChild

@@ -282,6 +282,56 @@ export type Database = {
           },
         ]
       }
+      subscription_payments: {
+        Row: {
+          amount_cop: number
+          billing_cycle: string
+          created_at: string
+          days_added: number
+          id: string
+          notes: string | null
+          paid_at: string
+          payment_method: string
+          recorded_by_email: string
+          reference: string | null
+          workshop_id: string
+        }
+        Insert: {
+          amount_cop: number
+          billing_cycle: string
+          created_at?: string
+          days_added?: number
+          id?: string
+          notes?: string | null
+          paid_at?: string
+          payment_method: string
+          recorded_by_email: string
+          reference?: string | null
+          workshop_id: string
+        }
+        Update: {
+          amount_cop?: number
+          billing_cycle?: string
+          created_at?: string
+          days_added?: number
+          id?: string
+          notes?: string | null
+          paid_at?: string
+          payment_method?: string
+          recorded_by_email?: string
+          reference?: string | null
+          workshop_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "subscription_payments_workshop_id_fkey"
+            columns: ["workshop_id"]
+            isOneToOne: false
+            referencedRelation: "workshops"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       work_orders: {
         Row: {
           created_at: string | null
@@ -347,6 +397,62 @@ export type Database = {
             foreignKeyName: "work_orders_workshop_id_fkey"
             columns: ["workshop_id"]
             isOneToOne: false
+            referencedRelation: "workshops"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      workshop_subscriptions: {
+        Row: {
+          activation_fee_paid: boolean
+          billing_cycle: string
+          created_at: string
+          current_period_end: string
+          current_period_start: string
+          grace_days: number
+          monthly_price_cop: number
+          notes: string | null
+          order_reference: string | null
+          plan_tier: string
+          subscription_status: string
+          updated_at: string
+          workshop_id: string
+        }
+        Insert: {
+          activation_fee_paid?: boolean
+          billing_cycle?: string
+          created_at?: string
+          current_period_end?: string
+          current_period_start?: string
+          grace_days?: number
+          monthly_price_cop?: number
+          notes?: string | null
+          order_reference?: string | null
+          plan_tier?: string
+          subscription_status?: string
+          updated_at?: string
+          workshop_id: string
+        }
+        Update: {
+          activation_fee_paid?: boolean
+          billing_cycle?: string
+          created_at?: string
+          current_period_end?: string
+          current_period_start?: string
+          grace_days?: number
+          monthly_price_cop?: number
+          notes?: string | null
+          order_reference?: string | null
+          plan_tier?: string
+          subscription_status?: string
+          updated_at?: string
+          workshop_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "workshop_subscriptions_workshop_id_fkey"
+            columns: ["workshop_id"]
+            isOneToOne: true
             referencedRelation: "workshops"
             referencedColumns: ["id"]
           },

@@ -4,7 +4,12 @@ import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 import { randomUUID } from 'crypto'
 import { createServerSupabaseClient } from '@/supabase/server'
-import { FUEL_LEVEL_LABELS, isValidUUID, normalizePlate } from '@/lib/workorder-status'
+import {
+  FUEL_LEVEL_LABELS,
+  getPlateSearchVariants,
+  isValidUUID,
+  normalizePlate,
+} from '@/lib/workorder-status'
 import { formatBogotaDateTime } from '@/lib/format'
 import {
   validateImageFile,
@@ -13,6 +18,7 @@ import {
   MAX_EVIDENCE_BYTES,
 } from '@/lib/file-validation'
 import { sanitizeText } from '@/lib/sanitize'
+import { assertWorkshopSubscriptionOperational } from '@/lib/subscription'
 
 const STAFF_ROLES = new Set(['owner', 'admin', 'manager', 'receptionist'])
 
@@ -62,7 +68,7 @@ const createWorkOrderSchema = z.object({
   legalConsent: z.literal(true),
 })
 
-async function getWorkshopContext() {
+async function getWorkshopContext(requireOperational = true) {
   const supabase = createServerSupabaseClient()
   const {
     data: { user },
@@ -85,20 +91,32 @@ async function getWorkshopContext() {
     throw new Error('No tienes permisos para registrar órdenes en recepción.')
   }
 
+  if (requireOperational) {
+    const subCheck = await assertWorkshopSubscriptionOperational(profile.workshop_id)
+    if (!subCheck.ok) {
+      throw new Error(subCheck.error)
+    }
+  }
+
   return { supabase, workshopId: profile.workshop_id, userId: user.id }
 }
 
 export async function searchMotorcycleByPlate(plate: string) {
-  const { supabase, workshopId } = await getWorkshopContext()
+  const { supabase, workshopId } = await getWorkshopContext(false)
 
-  const normalizedPlate = normalizePlate(sanitizeText(plate, 20))
+  const cleanInput = sanitizeText(plate, 20)
+  const normalizedPlate = normalizePlate(cleanInput)
   if (!normalizedPlate) return null
+
+  const plateVariants = getPlateSearchVariants(cleanInput)
 
   const { data, error } = await supabase
     .from('motorcycles')
     .select('*, customers(*)')
     .eq('workshop_id', workshopId)
-    .eq('license_plate', normalizedPlate)
+    .in('license_plate', plateVariants)
+    .order('license_plate', { ascending: true })
+    .limit(1)
     .maybeSingle()
 
   if (error) {
@@ -197,17 +215,43 @@ export async function ensureCustomer(customer: {
     }
     const { data: existing } = await supabase
       .from('customers')
-      .select('id')
+      .select('id, full_name, phone_whatsapp')
       .eq('id', parsed.data.id)
       .eq('workshop_id', workshopId)
       .maybeSingle()
 
     if (existing) {
-      await supabase
-        .from('customers')
-        .update({ full_name: cleanName, phone_whatsapp: cleanPhone })
-        .eq('id', existing.id)
-        .eq('workshop_id', workshopId)
+      const existingPhone = (existing.phone_whatsapp || '').trim()
+      const existingDigits = existingPhone.replace(/\D/g, '')
+      const incomingDigits = cleanPhone.replace(/\D/g, '')
+
+      // Evita sobrescribir silenciosamente el teléfono del propietario existente con otro distinto;
+      // solo actualiza si estaba vacío o si representa el mismo número con otro formato/prefijo +57.
+      const isSamePhoneNumber =
+        incomingDigits.length > 0 &&
+        (existingDigits === incomingDigits ||
+          (existingDigits.length === 10 &&
+            existingDigits.startsWith('3') &&
+            `57${existingDigits}` === incomingDigits) ||
+          (incomingDigits.length === 10 &&
+            incomingDigits.startsWith('3') &&
+            `57${incomingDigits}` === existingDigits))
+
+      const updates: { full_name?: string; phone_whatsapp?: string } = {}
+      if (cleanName && !existing.full_name?.trim()) {
+        updates.full_name = cleanName
+      }
+      if ((!existingPhone || isSamePhoneNumber) && cleanPhone && cleanPhone !== existingPhone) {
+        updates.phone_whatsapp = cleanPhone
+      }
+
+      if (Object.keys(updates).length > 0) {
+        await supabase
+          .from('customers')
+          .update(updates)
+          .eq('id', existing.id)
+          .eq('workshop_id', workshopId)
+      }
       return existing.id
     }
   }
@@ -215,17 +259,19 @@ export async function ensureCustomer(customer: {
   if (cleanPhone) {
     const { data: byPhone } = await supabase
       .from('customers')
-      .select('id')
+      .select('id, full_name')
       .eq('workshop_id', workshopId)
       .eq('phone_whatsapp', cleanPhone)
       .maybeSingle()
 
     if (byPhone) {
-      await supabase
-        .from('customers')
-        .update({ full_name: cleanName })
-        .eq('id', byPhone.id)
-        .eq('workshop_id', workshopId)
+      if (cleanName && !byPhone.full_name?.trim()) {
+        await supabase
+          .from('customers')
+          .update({ full_name: cleanName })
+          .eq('id', byPhone.id)
+          .eq('workshop_id', workshopId)
+      }
       return byPhone.id
     }
   }
@@ -274,7 +320,9 @@ export async function ensureMotorcycle(motorcycle: {
     throw new Error('El cliente asociado no pertenece a este taller.')
   }
 
-  const normalizedPlate = normalizePlate(sanitizeText(parsed.data.license_plate, 20))
+  const cleanInputPlate = sanitizeText(parsed.data.license_plate, 20)
+  const normalizedPlate = normalizePlate(cleanInputPlate)
+  const plateVariants = getPlateSearchVariants(cleanInputPlate)
   const cleanBrand = sanitizeText(parsed.data.brand, 80)
   const cleanModel = sanitizeText(parsed.data.model, 80)
 
@@ -309,7 +357,9 @@ export async function ensureMotorcycle(motorcycle: {
     .from('motorcycles')
     .select('id')
     .eq('workshop_id', workshopId)
-    .eq('license_plate', normalizedPlate)
+    .in('license_plate', plateVariants)
+    .order('license_plate', { ascending: true })
+    .limit(1)
     .maybeSingle()
 
   if (byPlate) {
@@ -317,6 +367,7 @@ export async function ensureMotorcycle(motorcycle: {
       .from('motorcycles')
       .update({
         customer_id: ownerCustomer.id,
+        license_plate: normalizedPlate,
         brand: cleanBrand,
         model: cleanModel,
         year: parsed.data.year ?? null,
@@ -344,6 +395,31 @@ export async function ensureMotorcycle(motorcycle: {
     throw new Error('No se pudo registrar la motocicleta.')
   }
   return data.id
+}
+
+function extractEvidenceStoragePath(url: string, workshopId: string): string | null {
+  const marker = '/storage/v1/object/public/evidences/'
+  const idx = url.indexOf(marker)
+  if (idx === -1) return null
+  const rawPath = url.slice(idx + marker.length).split('?')[0]
+  if (!rawPath || !rawPath.startsWith(`${workshopId}/`)) return null
+  return rawPath
+}
+
+export async function cleanupUploadedOrderMedia(urls: string[]) {
+  if (!Array.isArray(urls) || urls.length === 0) return
+  try {
+    const { supabase, workshopId } = await getWorkshopContext(false)
+    const paths = urls
+      .map((u) => (typeof u === 'string' ? extractEvidenceStoragePath(u, workshopId) : null))
+      .filter((p): p is string => Boolean(p))
+
+    if (paths.length > 0) {
+      await supabase.storage.from('evidences').remove(paths)
+    }
+  } catch (err) {
+    console.error('[orders/new] Error cleaning up uploaded media:', err)
+  }
 }
 
 export async function createWorkOrder(payload: {
@@ -466,6 +542,23 @@ export async function createWorkOrder(payload: {
 
   if (timelineError) {
     console.error('[orders/new] Error creating initial timeline event:', timelineError.code)
+    // Rollback compensatorio: eliminar la orden recién creada y evidencias subidas para no dejar huérfanos
+    await supabase
+      .from('work_orders')
+      .delete()
+      .eq('id', order.id)
+      .eq('workshop_id', workshopId)
+
+    const uploadedPaths = allMedia
+      .map((u) => extractEvidenceStoragePath(u, workshopId))
+      .filter((p): p is string => Boolean(p))
+    if (uploadedPaths.length > 0) {
+      await supabase.storage.from('evidences').remove(uploadedPaths)
+    }
+
+    throw new Error(
+      'No se pudo registrar la bitácora inicial de la orden. Se revirtió el registro para evitar datos incompletos.'
+    )
   }
 
   revalidatePath('/dashboard/orders')

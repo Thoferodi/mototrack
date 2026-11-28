@@ -92,7 +92,7 @@ export function SettingsForm({ workshop }: SettingsFormProps) {
       const options = {
         maxSizeMB: 0.1,
         maxWidthOrHeight: 800,
-        useWebWorker: true,
+        useWebWorker: false,
         fileType: 'image/webp',
       }
 

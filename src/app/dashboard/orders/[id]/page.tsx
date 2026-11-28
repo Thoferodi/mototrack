@@ -311,7 +311,7 @@ export default async function OrderDetailPage({ params }: PageProps) {
                     Kilometraje
                   </p>
                   <p className="mt-1 font-mono font-semibold text-white">
-                    {order.mileage_in?.toLocaleString() ?? 0} km
+                    {order.mileage_in?.toLocaleString('es-CO') ?? 0} km
                   </p>
                 </div>
               </div>
@@ -348,6 +348,7 @@ export default async function OrderDetailPage({ params }: PageProps) {
             orderId={order.id}
             items={order.order_items || []}
             catalogItems={catalogItems}
+            isClosed={currentStatus === 'delivered' || currentStatus === 'cancelled'}
           />
 
           <Card className="rounded-2xl border border-white/10 bg-[#101218] text-slate-100 shadow-none">

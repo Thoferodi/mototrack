@@ -6,6 +6,7 @@ import { createServerSupabaseClient } from '@/supabase/server'
 import { Database } from '@/types/database.types'
 import { isValidUUID } from '@/lib/workorder-status'
 import { sanitizeText } from '@/lib/sanitize'
+import { assertWorkshopSubscriptionOperational } from '@/lib/subscription'
 
 export type CatalogItemType = Database['public']['Enums']['item_type']
 
@@ -66,6 +67,11 @@ async function getAuthorizedCatalogContext() {
 
   if (!STAFF_ROLES.has(String(profile.role))) {
     throw new Error('No tienes permisos para modificar el catálogo.')
+  }
+
+  const subCheck = await assertWorkshopSubscriptionOperational(profile.workshop_id)
+  if (!subCheck.ok) {
+    throw new Error(subCheck.error)
   }
 
   return { supabase, workshopId: profile.workshop_id }

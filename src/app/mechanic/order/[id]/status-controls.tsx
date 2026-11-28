@@ -34,8 +34,10 @@ export function StatusControls({
   const [error, setError] = useState<string | null>(null)
   const [successMsg, setSuccessMsg] = useState<string | null>(null)
 
+  const isClosed = activeStatus === 'delivered' || activeStatus === 'cancelled'
+
   const handleStatusChange = async (newStatus: WorkOrderStatus) => {
-    if (newStatus === activeStatus || pendingStatus !== null) return
+    if (isClosed || newStatus === activeStatus || pendingStatus !== null) return
 
     const previousStatus = activeStatus
     setError(null)
@@ -75,7 +77,7 @@ export function StatusControls({
               key={btn.status}
               type="button"
               onClick={() => handleStatusChange(btn.status)}
-              disabled={isAnyPending}
+              disabled={isAnyPending || isClosed}
               className={`h-20 rounded-3xl flex flex-col gap-1.5 border-0 shadow-lg text-white transition-transform active:scale-95 ${btn.color} ${
                 isCurrent
                   ? 'ring-4 ring-white ring-offset-2 ring-offset-slate-900 opacity-100'

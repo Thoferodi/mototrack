@@ -6,7 +6,10 @@ import { Card, CardContent } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { getWorkOrderStatusLabel } from '@/lib/workorder-status'
+import { isSuperAdminEmail } from '@/lib/superadmin-email'
+import { getWorkshopSubscriptionStatus } from '@/lib/subscription'
 import { MechanicSignOutButton } from './sign-out-button'
+import { MechanicPausedView } from './MechanicPausedView'
 
 export const dynamic = 'force-dynamic'
 
@@ -27,11 +30,20 @@ export default async function MechanicListPage() {
     .single()
 
   if (!profile || !profile.workshop_id) {
+    if (profile?.active !== false && isSuperAdminEmail(user.email)) {
+      redirect('/superadmin')
+    }
     redirect('/login')
   }
 
   if (profile.active === false) {
     redirect('/login?error=account_disabled')
+  }
+
+  const workshopName = (profile.workshops as { name?: string } | null)?.name || 'Taller'
+  const subStatus = await getWorkshopSubscriptionStatus(profile.workshop_id)
+  if (!subStatus.isOperational) {
+    return <MechanicPausedView workshopName={workshopName} />
   }
 
   const { data: orders, error } = await supabase
@@ -41,8 +53,6 @@ export default async function MechanicListPage() {
     .or(`mechanic_id.eq.${profile.id},mechanic_id.is.null`)
     .not('status', 'in', '("delivered","cancelled")')
     .order('created_at', { ascending: false })
-
-  const workshopName = (profile.workshops as { name?: string } | null)?.name || 'Taller'
   const roleStr = String(profile.role)
   const canAccessDashboard =
     roleStr === 'admin' ||

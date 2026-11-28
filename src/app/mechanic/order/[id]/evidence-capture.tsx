@@ -59,7 +59,7 @@ export function EvidenceCapture({ orderId }: { orderId: string }) {
       const compressedBlob = await imageCompression(selectedFile, {
         maxSizeMB: 0.25,
         maxWidthOrHeight: 1280,
-        useWebWorker: true,
+        useWebWorker: false,
         fileType: 'image/webp',
       })
 

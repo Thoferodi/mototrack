@@ -1,7 +1,7 @@
 'use server'
 
 import { createAdminSupabaseClient } from '@/supabase/admin'
-import { isValidUUID, normalizePlate } from '@/lib/workorder-status'
+import { getPlateSearchVariants, isValidUUID, normalizePlate } from '@/lib/workorder-status'
 import { sanitizePostgrestSearch } from '@/lib/sanitize'
 import { headers } from 'next/headers'
 import { checkRateLimit, getClientIp } from '@/lib/rate-limit'
@@ -82,9 +82,7 @@ export async function globalSearchOrder(
     return { error: 'Ingresa una placa válida.' }
   }
 
-  const plateVariants = Array.from(
-    new Set([normalizedPlate, cleanQuery.toUpperCase()])
-  )
+  const plateVariants = getPlateSearchVariants(cleanQuery)
 
   let motoQuery = supabase
     .from('motorcycles')

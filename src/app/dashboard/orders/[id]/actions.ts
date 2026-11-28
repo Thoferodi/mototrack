@@ -6,11 +6,16 @@ import { z } from 'zod'
 import { Constants, Database } from '@/types/database.types'
 import { getWorkOrderStatusLabel, isValidUUID } from '@/lib/workorder-status'
 import { sanitizeText } from '@/lib/sanitize'
+import { assertWorkshopSubscriptionOperational } from '@/lib/subscription'
 
 type WorkOrderStatus = Database['public']['Enums']['order_status']
 type ItemType = Database['public']['Enums']['item_type']
 
 const STAFF_ORDER_ROLES = new Set(['owner', 'admin', 'manager', 'receptionist'])
+
+function isTerminalOrderStatus(status: WorkOrderStatus | null | undefined): boolean {
+  return status === 'delivered' || status === 'cancelled'
+}
 
 const orderItemSchema = z.object({
   type: z.enum(['spare_part', 'labor']),
@@ -56,6 +61,11 @@ async function getAuthorizedOrderStaffContext() {
     throw new Error('No tienes permisos para realizar esta operación.')
   }
 
+  const subCheck = await assertWorkshopSubscriptionOperational(profile.workshop_id)
+  if (!subCheck.ok) {
+    throw new Error(subCheck.error)
+  }
+
   return { supabase, workshopId: profile.workshop_id, userId: user.id }
 }
 
@@ -82,6 +92,23 @@ export async function updateOrderStatus(
 
   const { supabase, workshopId, userId } = await getAuthorizedOrderStaffContext()
   const safeDescription = description ? sanitizeText(description, 1000) : ''
+
+  const { data: currentOrder, error: currentOrderError } = await supabase
+    .from('work_orders')
+    .select('id, status, tracking_token')
+    .eq('id', orderId)
+    .eq('workshop_id', workshopId)
+    .single()
+
+  if (currentOrderError || !currentOrder) {
+    throw new Error('Orden no encontrada en tu taller.')
+  }
+
+  if (isTerminalOrderStatus(currentOrder.status)) {
+    throw new Error(
+      'Esta orden ya fue entregada o cancelada y su estado no puede revertirse ni modificarse.'
+    )
+  }
 
   const { data: updatedOrder, error: updateError } = await supabase
     .from('work_orders')
@@ -141,12 +168,17 @@ export async function addOrderItem(
 
   const { data: order } = await supabase
     .from('work_orders')
-    .select('tracking_token')
+    .select('status, tracking_token')
     .eq('id', orderId)
     .eq('workshop_id', workshopId)
     .single()
 
   if (!order) throw new Error('Orden no encontrada en tu taller.')
+  if (isTerminalOrderStatus(order.status)) {
+    throw new Error(
+      'No se pueden agregar ítems al presupuesto de una orden entregada o cancelada.'
+    )
+  }
 
   const cleanDescription = sanitizeText(parsed.data.description, 250)
   if (!cleanDescription) throw new Error('La descripción del ítem es requerida.')
@@ -185,12 +217,17 @@ export async function deleteOrderItem(itemId: string, orderId: string) {
 
   const { data: order } = await supabase
     .from('work_orders')
-    .select('tracking_token')
+    .select('status, tracking_token')
     .eq('id', orderId)
     .eq('workshop_id', workshopId)
     .single()
 
   if (!order) throw new Error('Orden no encontrada en tu taller.')
+  if (isTerminalOrderStatus(order.status)) {
+    throw new Error(
+      'No se pueden eliminar ítems del presupuesto de una orden entregada o cancelada.'
+    )
+  }
 
   const { error } = await supabase
     .from('order_items')
@@ -223,7 +260,7 @@ export async function assignOrderMechanic(orderId: string, mechanicId: string | 
 
   const { data: order, error: orderError } = await supabase
     .from('work_orders')
-    .select('id, tracking_token')
+    .select('id, status, tracking_token')
     .eq('id', orderId)
     .eq('workshop_id', workshopId)
     .single()
@@ -254,12 +291,16 @@ export async function assignOrderMechanic(orderId: string, mechanicId: string | 
     validatedMechanicId = mechanicProfile.id
   }
 
+  const updateData: { mechanic_id: string | null; updated_at?: string } = {
+    mechanic_id: validatedMechanicId,
+  }
+  if (!isTerminalOrderStatus(order.status)) {
+    updateData.updated_at = new Date().toISOString()
+  }
+
   const { error: updateError } = await supabase
     .from('work_orders')
-    .update({
-      mechanic_id: validatedMechanicId,
-      updated_at: new Date().toISOString(),
-    })
+    .update(updateData)
     .eq('id', orderId)
     .eq('workshop_id', workshopId)
 

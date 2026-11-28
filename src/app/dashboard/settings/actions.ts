@@ -5,6 +5,7 @@ import { revalidatePath } from 'next/cache'
 import { isValidUUID } from '@/lib/workorder-status'
 import { MAX_LOGO_BYTES, validateImageFile, validateSafeUrl } from '@/lib/file-validation'
 import { sanitizeText } from '@/lib/sanitize'
+import { assertWorkshopSubscriptionOperational } from '@/lib/subscription'
 
 const SETTINGS_ADMIN_ROLES = new Set(['owner', 'admin', 'manager'])
 
@@ -41,6 +42,11 @@ async function getAuthorizedSettingsContext(expectedWorkshopId?: string) {
       ok: false as const,
       error: 'No tienes permisos para modificar la configuración del taller.',
     }
+  }
+
+  const subCheck = await assertWorkshopSubscriptionOperational(profile.workshop_id)
+  if (!subCheck.ok) {
+    return { ok: false as const, error: subCheck.error }
   }
 
   return { ok: true as const, supabase, workshopId: profile.workshop_id }

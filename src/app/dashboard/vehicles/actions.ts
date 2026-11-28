@@ -3,8 +3,9 @@
 import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 import { createServerSupabaseClient } from '@/supabase/server'
-import { isValidUUID, normalizePlate } from '@/lib/workorder-status'
+import { getPlateSearchVariants, isValidUUID, normalizePlate } from '@/lib/workorder-status'
 import { sanitizeText } from '@/lib/sanitize'
+import { assertWorkshopSubscriptionOperational } from '@/lib/subscription'
 
 const STAFF_ROLES = new Set(['owner', 'admin', 'manager', 'receptionist'])
 
@@ -55,6 +56,12 @@ async function getWorkshopContext() {
   if (!STAFF_ROLES.has(String(profile.role))) {
     throw new Error('No tienes permisos para administrar vehículos.')
   }
+
+  const subCheck = await assertWorkshopSubscriptionOperational(profile.workshop_id)
+  if (!subCheck.ok) {
+    throw new Error(subCheck.error)
+  }
+
   return { supabase, workshopId: profile.workshop_id }
 }
 
@@ -82,11 +89,13 @@ export async function createVehicle(input: {
       return { success: false, error: 'Placa, marca y modelo son obligatorios.' }
     }
 
+    const plateVariants = getPlateSearchVariants(parsed.data.license_plate)
     const { data: existingPlate } = await supabase
       .from('motorcycles')
       .select('id')
       .eq('workshop_id', workshopId)
-      .eq('license_plate', normalizedPlate)
+      .in('license_plate', plateVariants)
+      .limit(1)
       .maybeSingle()
 
     if (existingPlate) {
@@ -197,12 +206,14 @@ export async function updateVehicle(
     const cleanBrand = sanitizeText(parsed.data.brand, 80)
     const cleanModel = sanitizeText(parsed.data.model, 80)
 
+    const plateVariants = getPlateSearchVariants(parsed.data.license_plate)
     const { data: duplicate } = await supabase
       .from('motorcycles')
       .select('id')
       .eq('workshop_id', workshopId)
-      .eq('license_plate', normalizedPlate)
+      .in('license_plate', plateVariants)
       .neq('id', vehicleId)
+      .limit(1)
       .maybeSingle()
 
     if (duplicate) {

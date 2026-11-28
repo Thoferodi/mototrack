@@ -46,7 +46,7 @@ export function EmbeddedTracker({ workshopId, workshopName }: EmbeddedTrackerPro
 
     const cleanQuery =
       searchType === 'plate'
-        ? query.replace(/\s+/g, '').toUpperCase()
+        ? query.replace(/[\s-]+/g, '').toUpperCase()
         : query.trim()
     const cleanLast4 = last4.replace(/\D/g, '')
 
@@ -202,7 +202,7 @@ export function EmbeddedTracker({ workshopId, workshopName }: EmbeddedTrackerPro
                           onChange={(e) =>
                             setQuery(
                               searchType === 'plate'
-                                ? e.target.value.replace(/\s+/g, '').toUpperCase()
+                                ? e.target.value.replace(/[\s-]+/g, '').toUpperCase()
                                 : e.target.value
                             )
                           }

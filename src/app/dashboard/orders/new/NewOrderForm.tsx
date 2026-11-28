@@ -33,6 +33,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Textarea } from '@/components/ui/textarea'
 import { cn } from '@/lib/utils'
 import { TEAM_ROLE_LABELS, WorkshopMechanicOption } from '@/lib/team'
+import { normalizePlate } from '@/lib/workorder-status'
 import {
   searchMotorcycleByPlate,
   ensureCustomer,
@@ -40,6 +41,7 @@ import {
   createWorkOrder,
   uploadEvidence,
   uploadSignatureDataUrl,
+  cleanupUploadedOrderMedia,
 } from './actions'
 
 const formSchema = z.object({
@@ -176,7 +178,7 @@ export function NewOrderForm({
     const options = {
       maxSizeMB: 0.25,
       maxWidthOrHeight: 1280,
-      useWebWorker: true,
+      useWebWorker: false,
       fileType: 'image/webp',
     }
 
@@ -211,6 +213,7 @@ export function NewOrderForm({
     }
 
     setIsSubmitting(true)
+    const uploadedUrls: string[] = []
     try {
       // 1. Asegurar Cliente y Moto
       const customerId = await ensureCustomer({
@@ -222,7 +225,7 @@ export function NewOrderForm({
       const motorcycleId = await ensureMotorcycle({
         id: foundMotorcycleId,
         customer_id: customerId,
-        license_plate: values.plate.replace(/\s+/g, '').toUpperCase(),
+        license_plate: normalizePlate(values.plate),
         brand: values.motorcycle_make,
         model: values.motorcycle_model,
         year: values.motorcycle_year,
@@ -237,6 +240,7 @@ export function NewOrderForm({
         fd.append('path', `intake/${timestamp}_${key}.webp`)
         const url = await uploadEvidence(fd)
         mediaUrls.push(url)
+        uploadedUrls.push(url)
       }
 
       // 3. Guardar Firma Electrónica en Storage
@@ -245,6 +249,7 @@ export function NewOrderForm({
         signatureDataUrl,
         `${timestamp}_signature.png`
       )
+      uploadedUrls.push(signatureUrl)
 
       // 4. Crear Orden + Evento inicial en Timeline
       const order = await createWorkOrder({
@@ -262,6 +267,9 @@ export function NewOrderForm({
       router.refresh()
     } catch (error: any) {
       console.error('Submit error:', error)
+      if (uploadedUrls.length > 0) {
+        await cleanupUploadedOrderMedia(uploadedUrls).catch(() => {})
+      }
       setSubmitError(error?.message || 'Error al crear la orden de trabajo. Intenta de nuevo.')
       setIsSubmitting(false)
     }

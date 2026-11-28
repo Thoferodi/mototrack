@@ -5,6 +5,7 @@ import { z } from 'zod'
 import { createServerSupabaseClient } from '@/supabase/server'
 import { createAdminSupabaseClient } from '@/supabase/admin'
 import { Database } from '@/types/database.types'
+import { assertWorkshopSubscriptionOperational } from '@/lib/subscription'
 
 export type UserRole = Database['public']['Enums']['user_role']
 export type AssignableRole = 'mechanic' | 'receptionist' | 'manager' | 'admin'
@@ -95,6 +96,11 @@ async function requireTeamAdmin(): Promise<
 
   if (!TEAM_ADMIN_ROLES.has(profile.role)) {
     return { ok: false, error: 'No tienes permisos para administrar el equipo.' }
+  }
+
+  const subCheck = await assertWorkshopSubscriptionOperational(profile.workshop_id)
+  if (!subCheck.ok) {
+    return { ok: false, error: subCheck.error }
   }
 
   return {

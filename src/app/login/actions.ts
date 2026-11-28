@@ -7,6 +7,7 @@ import { Database } from '@/types/database.types'
 import { isSuperAdminEmail } from '@/app/superadmin/auth'
 import { checkRateLimit, clearRateLimit, getClientIp } from '@/lib/rate-limit'
 import { normalizeEmail } from '@/lib/sanitize'
+import { getWorkshopSubscriptionStatus } from '@/lib/subscription'
 
 type UserRole = Database['public']['Enums']['user_role']
 
@@ -90,29 +91,37 @@ export async function signIn(formData: FormData) {
   // Consulta de perfil para ruteo inteligente y validación de estado activo
   const { data: profile, error: profileError } = await supabase
     .from('profiles')
-    .select('role, active')
+    .select('role, active, workshop_id')
     .eq('id', data.user.id)
-    .single()
+    .maybeSingle()
 
-  if (profileError || !profile) {
-    if (isSuperAdminEmail(data.user.email)) {
-      redirect('/superadmin')
-    }
-    // Si no hay perfil, cerramos sesión por seguridad
-    await supabase.auth.signOut()
-    return { error: 'No se encontró un perfil asociado a esta cuenta' }
-  }
-
-  if (profile.active === false) {
+  if (profile?.active === false) {
     await supabase.auth.signOut()
     return {
       error: 'Tu cuenta está desactivada. Contacta al administrador de tu taller.',
     }
   }
 
+  // Priorizar superadmin cuando no existe perfil o cuando el trigger handle_new_user()
+  // creó una fila por defecto sin workshop_id asignado.
+  if ((profileError || !profile || !profile.workshop_id) && isSuperAdminEmail(data.user.email)) {
+    redirect('/superadmin')
+  }
+
+  if (profileError || !profile) {
+    // Si no hay perfil, cerramos sesión por seguridad
+    await supabase.auth.signOut()
+    return { error: 'No se encontró un perfil asociado a esta cuenta' }
+  }
+
+  if (!profile.workshop_id) {
+    await supabase.auth.signOut()
+    return { error: 'Tu cuenta no tiene un taller asignado. Contacta al administrador.' }
+  }
+
   const role = String(profile.role)
 
-  // Ruteo inteligente por rol
+  // Ruteo inteligente por rol y estado de suscripción
   if (role === 'mechanic') {
     redirect('/mechanic')
   } else if (
@@ -121,6 +130,10 @@ export async function signIn(formData: FormData) {
     role === 'manager' ||
     role === 'receptionist'
   ) {
+    const subStatus = await getWorkshopSubscriptionStatus(profile.workshop_id)
+    if (!subStatus.isOperational) {
+      redirect('/dashboard/suspended')
+    }
     redirect('/dashboard/orders')
   }
 

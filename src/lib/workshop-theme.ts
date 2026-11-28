@@ -158,7 +158,13 @@ export function getWorkshopMonogram(name: string): string {
 }
 
 export function cleanWhatsAppPhone(phone?: string | null): string {
-  return (phone || '').replace(/\D/g, '')
+  const digits = (phone || '').replace(/\D/g, '')
+  if (!digits) return ''
+  // Celulares colombianos de 10 dígitos (ej. 3001234567) requieren prefijo 57 para wa.me
+  if (digits.length === 10 && digits.startsWith('3')) {
+    return `57${digits}`
+  }
+  return digits
 }
 
 export function formatWhatsAppDisplay(phone?: string | null): string {

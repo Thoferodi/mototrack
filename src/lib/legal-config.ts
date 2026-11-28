@@ -15,7 +15,7 @@ export interface LegalConfig {
 export const LEGAL_CONFIG: LegalConfig = {
   brandName: 'MotoTrack',
   legalEntityName:
-    'MotoTrack (Operado en Colombia — pendiente de actualizar razón social/titular)',
+    'MotoTrack (Operado en Colombia)',
   taxId: 'NIT / RUT en trámite de actualización',
   jurisdictionCity: 'Bogotá D.C., Colombia',
   supportEmail: 'soporte@mototrack.co',

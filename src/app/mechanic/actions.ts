@@ -7,6 +7,7 @@ import { Constants } from '@/types/database.types'
 import { getWorkOrderStatusLabel, isValidUUID, WorkOrderStatus } from '@/lib/workorder-status'
 import { validateImageFile, MAX_EVIDENCE_BYTES, validateSafeUrl } from '@/lib/file-validation'
 import { sanitizeText } from '@/lib/sanitize'
+import { assertWorkshopSubscriptionOperational } from '@/lib/subscription'
 
 const ALLOWED_WORKSHOP_ROLES = new Set(['owner', 'admin', 'manager', 'receptionist', 'mechanic'])
 const orderStatusSchema = z.enum(Constants.public.Enums.order_status)
@@ -49,6 +50,7 @@ function revalidateOrderRoutes(
   revalidatePath('/dashboard/orders')
   revalidatePath(`/dashboard/orders/${orderId}`)
   revalidatePath('/dashboard/vehicles')
+  revalidatePath('/dashboard/performance')
   if (trackingToken) {
     revalidatePath(`/track/${trackingToken}`)
     if (workshopSlug) {
@@ -94,16 +96,50 @@ export async function updateMechanicOrderStatus(
     }
 
     const { supabase, workshopId, mechanicId } = await getMechanicContext()
+    const subCheck = await assertWorkshopSubscriptionOperational(workshopId)
+    if (!subCheck.ok) {
+      return { success: false, error: subCheck.error }
+    }
     const nowIso = new Date().toISOString()
     const safeDescription = description ? sanitizeText(description, 1000) : ''
 
+    const { data: existingOrder, error: existingOrderError } = await supabase
+      .from('work_orders')
+      .select('id, status, mechanic_id, tracking_token, workshops(slug)')
+      .eq('id', orderId)
+      .eq('workshop_id', workshopId)
+      .single()
+
+    if (existingOrderError || !existingOrder) {
+      return {
+        success: false,
+        error: 'No se encontró la orden en tu taller.',
+      }
+    }
+
+    if (existingOrder.status === 'delivered' || existingOrder.status === 'cancelled') {
+      return {
+        success: false,
+        error: 'Esta orden ya está entregada o cancelada y su estado no puede modificarse.',
+      }
+    }
+
+    // Preservar el mecánico ya asignado; solo auto-asignar si mechanic_id es null
+    const updatePayload: {
+      status: WorkOrderStatus
+      updated_at: string
+      mechanic_id?: string
+    } = {
+      status: parsedStatus.data,
+      updated_at: nowIso,
+    }
+    if (existingOrder.mechanic_id === null) {
+      updatePayload.mechanic_id = mechanicId
+    }
+
     const { data: updatedOrder, error: updateError } = await supabase
       .from('work_orders')
-      .update({
-        status: parsedStatus.data,
-        mechanic_id: mechanicId,
-        updated_at: nowIso,
-      })
+      .update(updatePayload)
       .eq('id', orderId)
       .eq('workshop_id', workshopId)
       .select('id, tracking_token, workshops(slug)')
@@ -155,6 +191,10 @@ export async function uploadAndSaveEvidence(
 ): Promise<{ success: boolean; mediaUrl?: string; error?: string }> {
   try {
     const { supabase, workshopId, mechanicId } = await getMechanicContext()
+    const subCheck = await assertWorkshopSubscriptionOperational(workshopId)
+    if (!subCheck.ok) {
+      return { success: false, error: subCheck.error }
+    }
 
     const orderId = (formData.get('orderId') as string | null)?.trim()
     const rawDescription = (formData.get('description') as string | null) || ''
@@ -270,6 +310,10 @@ export async function saveEvidence(
   }
 
   const { supabase, workshopId, mechanicId } = await getMechanicContext()
+  const subCheck = await assertWorkshopSubscriptionOperational(workshopId)
+  if (!subCheck.ok) {
+    throw new Error(subCheck.error)
+  }
 
   const { data: order, error: orderError } = await supabase
     .from('work_orders')
