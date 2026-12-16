@@ -78,12 +78,7 @@ export function HeroSection() {
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.55, ease: 'easeOut' }}
           className="mx-auto max-w-4xl text-center"
-        >
-          <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-orange-500/30 bg-orange-500/10 px-3.5 py-1.5 text-xs font-semibold text-orange-300 backdrop-blur-md">
-            <Sparkles className="h-3.5 w-3.5 text-orange-400" />
-            <span>Plataforma SaaS Multi-Taller para Motocicletas</span>
-          </div>
-
+        >          
           <h1 className="bg-gradient-to-br from-white from-35% via-slate-100 via-70% to-orange-200 bg-clip-text text-4xl font-semibold leading-[1.02] tracking-[-0.035em] text-transparent sm:text-6xl lg:text-[72px]">
             Control total de tu taller.
             <br />

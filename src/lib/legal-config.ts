@@ -16,10 +16,10 @@ export const LEGAL_CONFIG: LegalConfig = {
   brandName: 'MotoTrack',
   legalEntityName:
     'MotoTrack (Operado en Colombia)',
-  taxId: 'NIT / RUT en trámite de actualización',
+  taxId: '1028483005-01',
   jurisdictionCity: 'Bogotá D.C., Colombia',
-  supportEmail: 'soporte@mototrack.co',
-  privacyEmail: 'privacidad@mototrack.co',
+  supportEmail: 'thoferodi@gmail.com',
+  privacyEmail: 'thoferodi@gmail.com',
   lastUpdated: '27 de noviembre de 2026',
   mediaRetentionDays: 90,
   sicUrl: 'https://www.sic.gov.co',
