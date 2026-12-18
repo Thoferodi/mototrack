@@ -51,8 +51,8 @@ export const PRICING_PLANS: PricingPlan[] = [
       '$2.800 COP diarios',
       '1 sede / taller',
       'Hasta 2 mecánicos + 1 recepción',
-      'Hasta 60 órdenes al mes',
-      '50 ítems en catálogo de repuestos',
+      'Hasta 80 órdenes al mes',
+      '40 ítems en catálogo de repuestos',
     ],
     features: [
       'Recepción con fotos WebP y firma electrónica',
