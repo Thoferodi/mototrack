@@ -77,10 +77,7 @@ export function BentoFeatures() {
           viewport={{ once: true, amount: 0.25 }}
           transition={{ duration: 0.45 }}
           className="mx-auto max-w-3xl text-center"
-        >
-          <span className="inline-flex items-center gap-2 rounded-full border border-orange-500/30 bg-orange-500/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-widest text-orange-300">
-            Funcionalidades Reales
-          </span>
+        >          
           <h2 className="mt-4 bg-gradient-to-br from-white via-slate-100 to-orange-200/90 bg-clip-text text-3xl font-semibold tracking-tight text-transparent sm:text-5xl">
             Todo lo que pasa en tu taller, en una sola plataforma.
           </h2>

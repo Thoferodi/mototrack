@@ -112,11 +112,7 @@ export function ClientPortalShowcase() {
             viewport={{ once: true, amount: 0.25 }}
             transition={{ duration: 0.45 }}
             className="lg:col-span-6"
-          >
-            <span className="inline-flex items-center gap-2 rounded-full border border-orange-200 bg-orange-50 px-3 py-1 text-[11px] font-bold uppercase tracking-widest text-orange-700">
-              <Smartphone className="h-3.5 w-3.5" /> Portal del Motociclista
-            </span>
-
+          >            
             <h2 className="mt-4 text-3xl font-bold tracking-tight text-slate-950 sm:text-5xl sm:leading-[1.08]">
               Tu cliente sigue su moto en vivo. Sin instalar apps.
             </h2>

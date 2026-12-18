@@ -43,10 +43,7 @@ export function ProblemSolution() {
           viewport={{ once: true, amount: 0.25 }}
           transition={{ duration: 0.45 }}
           className="mx-auto max-w-3xl text-center"
-        >
-          <span className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1 text-[11px] font-semibold uppercase tracking-widest text-slate-300">
-            Del caos a la operación profesional
-          </span>
+        >          
           <h2 className="mt-4 bg-gradient-to-br from-white via-slate-100 to-slate-400 bg-clip-text text-3xl font-semibold tracking-tight text-transparent sm:text-5xl">
             Deja atrás el taller en papel.
           </h2>
